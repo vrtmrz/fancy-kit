@@ -8,6 +8,23 @@ permissions:
   contents: read
 
 jobs:
+  verify-sqlite-windows-paths:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.22.0", "26.x"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Verify managed SQLite paths and journal files
+        run: npm run test --workspace "@vrtmrz/value-store" -- test/sqlite-paths.test.ts
+
   verify-sqlite-node22:
     runs-on: ubuntu-latest
     timeout-minutes: 10
