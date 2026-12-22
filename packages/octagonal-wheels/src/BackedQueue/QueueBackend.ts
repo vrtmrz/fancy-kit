@@ -126,12 +126,12 @@ export class QueueBackend<T> implements QueueBackendWithTransaction<T> {
             throw new Error(ERROR_TRANSACTION_NOT_SUPPORTED);
         }
         try {
-            let result: U;
+            let result!: U;
             await this._backend.beginTransaction(async (txDB) => {
                 const tx = new QueueBackend<T>(txDB, this._name, this._basePrefix);
                 result = await callback(tx);
             });
-            pr.resolve(result!);
+            pr.resolve(result);
         } catch (e) {
             pr.reject(e);
         }
