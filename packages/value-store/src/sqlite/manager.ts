@@ -1,6 +1,6 @@
 import { setTimeout, clearTimeout } from "node:timers";
 import { constants, lstatSync, statSync, realpathSync, openSync, closeSync, type BigIntStats } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, sep, win32 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { ValueStoreError } from "../errors.js";
@@ -14,9 +14,19 @@ export interface SqliteFileOperations {
   /** Reserves one unreferenced idle callback and returns its cancellation handle. */
   schedule(callback: () => void): { cancel(): void };
 }
+
+/** Build the existing-only SQLite URI for a resolved filesystem path. */
+export function sqliteFileUri(path: string, windows: boolean): string {
+  if (!windows) return pathToFileURL(path).href + "?mode=rw";
+  // SQLite appends journal suffixes after opening the main file. Preserve the extended
+  // path even when the main file fits MAX_PATH. A file URL would strip the prefix.
+  const filename = encodeURIComponent(win32.toNamespacedPath(path));
+  return `file:${filename}?mode=rw&vfs=win32-longpath`;
+}
+
 export const sqliteFileOperations: SqliteFileOperations = {
   // SQLite's native rw mode is the final no-create boundary; timeout zero adds no hidden busy wait.
-  open: path => new DatabaseSync(pathToFileURL(path).href + "?mode=rw", { timeout: 0 }),
+  open: path => new DatabaseSync(sqliteFileUri(path, sep === "\\"), { timeout: 0 }),
   schedule(callback) {
     // One second is an internal idle grace period; the timer alone must not keep Node alive.
     const timer = setTimeout(callback, 1000);
